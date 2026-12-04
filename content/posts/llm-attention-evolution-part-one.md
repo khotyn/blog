@@ -91,3 +91,15 @@ MLA 单层的 KVCache 容量 =
 ```
 
 假设 Sequence Length 为 4096，得到所有的 Attention 层的 KVCache 容量为：660MiB，这个数字无论是对于 MHA，还是 GQA，都大幅减少了。
+
+### MLA 的 MQA 和 MHA 模式
+
+在后续的演进中（DeepSeek V3.2），MLA 又演化出两种不同的模式，分别是 MQA 和 MHA，对应是否对 $W^{UV}$ 和 $W^{UK}$ 做吸收，两种模式在数学上完全等价，但是在算力以及显存上的消耗不太一样，所以可以在不同的场景下选择不同的方式。
+
+MLA 的 MHA 和 MQA 模式的详细算法过程如下：
+
+![MLA 的 MHA 与 MQA 模式](/blog/llm-attention-evolution-part-one/6.webp)
+
+对于 MHA 模式来说，$c^{KV}$ 分别通过 $W^{UK}$ 以及 $W^{UV}$ 升维成多个 KV 组，这样和 Query 一起送入到 Core Attention 中，形式上就类似于 MHA 的多头方式，每个 Query 对应一个 KV 组。这种模式比较耗显存，但是在算力上比较节约，更加适合在 Prefill 或者训练的阶段用。
+
+对于 MQA 模式来讲，$W^{UK}$ 通过矩阵乘法结合律直接和 $W^{UQ}$ 结合到了一起，而右边的 $c^{KV}$ 不做升维，最后的升维放到了和 $W^O$ 的投影计算中，$W^{UV}$ 吸收到了 $W^O$ 中。这种模式比较耗费算力，更加适合在 Decode 阶段使用。
